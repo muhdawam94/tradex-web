@@ -100,6 +100,53 @@
     saveInds(); indChanged(); setState(`Template "${d.name}" added`); schedule();
   }
 
+  async function exportBackup() {
+    try {
+      setState("Preparing backup...");
+      await refreshList();
+      const out = { v: 1, app: "TradeX", exported_at: Math.floor(Date.now() / 1000), layouts: {}, templates: {} };
+      for (const kind of ["layouts", "templates"]) {
+        for (const item of list[kind] || []) {
+          const d = await api("?kind=" + kind + "&id=" + encodeURIComponent(item.id));
+          out[kind][item.id] = { name: d.name || item.name || "Untitled", saved_at: d.saved_at || item.saved_at || 0, summary: d.summary || item.summary || "", doc: d.doc || {} };
+        }
+      }
+      const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+      const a = document.createElement("a"); a.href = url; a.download = "tradex-layouts-" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+      setState("Backup exported");
+    } catch (e) { setState("Export failed: " + e.message); }
+  }
+  function parseBackup(raw) {
+    let data; try { data = JSON.parse(raw); } catch (_) { throw new Error("file is not valid JSON"); }
+    const rows = [];
+    for (const kind of ["layouts", "templates"]) {
+      const group = data && data[kind] && typeof data[kind] === "object" && !Array.isArray(data[kind]) ? data[kind] : {};
+      for (const [id, v] of Object.entries(group)) {
+        if (!v || typeof v !== "object" || !v.doc || typeof v.doc !== "object") continue;
+        rows.push({ kind, name: String(v.name || "Untitled").trim().slice(0, 60) || "Untitled", summary: String(v.summary || "").slice(0, 120), saved_at: +v.saved_at || 0, doc: v.doc });
+      }
+    }
+    return rows;
+  }
+  async function importBackup(file) {
+    if (!file) return;
+    setState("Importing " + file.name + "...");
+    try {
+      const rows = parseBackup(await file.text());
+      if (!rows.length) throw new Error("no layouts or indicator templates found in that file");
+      let latest = null, n = 0;
+      for (const row of rows.sort((a, b) => a.saved_at - b.saved_at)) {
+        const r = await api("/save", { kind: row.kind, name: row.name, summary: row.summary, doc: row.doc });
+        n++;
+        if (row.kind === "layouts" && (!latest || row.saved_at >= latest.saved_at)) latest = { id: r.id, name: row.name, saved_at: row.saved_at };
+      }
+      await refreshList();
+      if (latest) { setState(`Imported ${n} item${n === 1 ? "" : "s"}; opening ${latest.name}...`); await loadLayout(latest.id); return; }
+      setState(`Imported ${n} template${n === 1 ? "" : "s"}`); if (!menu.hidden) render();
+    } catch (e) { setState("Import failed: " + e.message); }
+  }
+
   // ---------- UI: top-bar button + menu ----------
   const css = document.createElement("style");
   css.textContent = `#lyBtn{display:flex;align-items:center;gap:6px;max-width:190px} #lyBtn .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -142,13 +189,18 @@
       <div class="sec"><span>Layouts</span><label class="tg"><input type="checkbox" id="lyAuto" ${auto ? "checked" : ""}> Autosave</label></div>
       ${list.layouts.length ? rows("layouts", list.layouts) : '<div class="empty">No saved layouts yet.</div>'}
       <div class="sec"><span>Indicator templates</span><button class="a" id="lyTpl">Save current indicators</button></div>
-      ${list.templates.length ? rows("templates", list.templates) : '<div class="empty">Save the indicators on this chart as a set, then add the set to any chart in one click.</div>'}`;
+      ${list.templates.length ? rows("templates", list.templates) : '<div class="empty">Save the indicators on this chart as a set, then add the set to any chart in one click.</div>'}
+      <div class="sec"><span>Backup</span></div>
+      <div class="acts" style="border-bottom:0"><button class="a" id="lyExport">Export .json</button><button class="a" id="lyImport">Import .json</button><input id="lyFile" type="file" accept=".json,application/json" hidden></div>`;
     const on = (id, fn) => { const e = menu.querySelector("#" + id); if (e) e.onclick = fn; };
     on("lySave", () => (curId ? saveNow(false) : (editing = "saveas", render())));
     on("lySaveAs", () => { editing = "saveas"; render(); });
     on("lyRename", () => { editing = "rename"; render(); });
     on("lyTpl", () => { editing = "template"; render(); });
     on("lyNew", newLayout);
+    on("lyExport", exportBackup);
+    on("lyImport", () => { const f = menu.querySelector("#lyFile"); f.value = ""; f.click(); });
+    const fileEl = menu.querySelector("#lyFile"); if (fileEl) fileEl.onchange = () => importBackup(fileEl.files && fileEl.files[0]);
     on("lyCancel", () => { editing = null; render(); });
     const ok = async () => {
       const name = (menu.querySelector("#lyName").value || "").trim(); if (!name) return;

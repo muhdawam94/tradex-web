@@ -173,6 +173,15 @@
       if (A.ready && (A.user && A.user.id) !== was && window.layoutsRefresh) window.layoutsRefresh();
     });
     const { data } = await sb.auth.getSession(); A.user = data.session ? data.session.user : null; paint();
+    if (A.user) {
+      try {
+        const { data: existing, error } = await sb.from(T).select("id").limit(1);
+        if (!error && (!existing || !existing.length) && localRows().length) {
+          await importLocal();
+          if (window.layoutsRefresh) window.layoutsRefresh();
+        }
+      } catch (_) {}
+    }
     // Sign-in glitch WITH sound EVERY time a signed-in person opens the chart (Saifullah 2026-11-25). Browsers allow
     // sound only after a click, so web/glitch.js shows an "Enter TradeX" screen whose click plays it (skipped where the
     // browser already allows sound). Skipped if it played in this tab in the last 60 s (the sign-in click just did).
