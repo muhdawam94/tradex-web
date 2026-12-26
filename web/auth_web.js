@@ -175,7 +175,7 @@
     const { data } = await sb.auth.getSession(); A.user = data.session ? data.session.user : null; paint();
     if (A.user) {
       try {
-        const { data: existing, error } = await sb.from(T).select("id").limit(1);
+        const { data: existing, error } = await sb.from(T).select("id").eq("kind", "layouts").limit(1);
         if (!error && (!existing || !existing.length) && localRows().length) {
           await importLocal();
           if (window.layoutsRefresh) window.layoutsRefresh();

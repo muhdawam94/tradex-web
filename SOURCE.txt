@@ -10,6 +10,7 @@ Local web-build changes relative to upstream:
 - hub/web/api_shim.js: /api/status waits for the first probes; ws/wss support.
 - hub/web/auth_web.js: relative redirects for a GitHub Pages subfolder; copies guest layouts into a new empty account once on sign-in.
 - hub/web/account_web.js: registry-independent redirect after account deletion.
+- hub/web/workspace_web.js: signed-in workspace sync (Saran Pro/Analisa Pro panel state, chart theme, drawing/indicator favourites, recent symbols, chart prefs) through tradex_docs vault row "web-ui-v1".
 - hub/layouts.js: backup export/import (.json) for layouts and indicator templates, active layout restored after import.
 - scripts/build_web.py: relative sign-in links, subfolder-safe 404/signin forwarding, PWA manifest and icons, .nojekyll.
 - hub/*.html: mobile viewport meta.
