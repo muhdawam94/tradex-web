@@ -1,6 +1,6 @@
 <!doctype html>
-<html><head><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0a0a0b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="web/brand/icon-256.png"><script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/web/feeds_web.js" onerror="this.onerror=null;this.src='web/feeds_web.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/web/orderflow_web.js" onerror="this.onerror=null;this.src='web/orderflow_web.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/web/api_shim.js?v=20261227b" onerror="this.onerror=null;this.src='web/api_shim.js?v=20261227b'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/web/auth_web.js" onerror="this.onerror=null;this.src='web/auth_web.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/web/workspace_web.js?v=20261227a" onerror="this.onerror=null;this.src='web/workspace_web.js?v=20261227a'"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TradeX</title>
-<script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/theme.js" onerror="this.onerror=null;this.src='theme.js'"></script>
+<html><head><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0a0a0b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="web/brand/icon-256.png"><script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/web/feeds_web.js" onerror="this.onerror=null;this.src='web/feeds_web.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/web/orderflow_web.js" onerror="this.onerror=null;this.src='web/orderflow_web.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/web/api_shim.js?v=20261227b" onerror="this.onerror=null;this.src='web/api_shim.js?v=20261227b'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/web/auth_web.js" onerror="this.onerror=null;this.src='web/auth_web.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/web/workspace_web.js?v=20261227a" onerror="this.onerror=null;this.src='web/workspace_web.js?v=20261227a'"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TradeX</title>
+<script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/theme.js" onerror="this.onerror=null;this.src='theme.js'"></script>
 <style>
   * { box-sizing: border-box }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:13px/1.2 var(--font) }
@@ -266,6 +266,39 @@
   .pe-foot { display:flex; justify-content:space-between; padding:4px 12px; font:11px var(--mono); color:var(--dim) }
   .pe-log { height:110px; overflow:auto; border-top:1px solid var(--line); padding:6px 12px; font:11px/1.5 var(--mono); color:var(--dim) }
   .pe-log span { color:var(--faint) } .pe-log .bad { color:var(--bad) }
+  /* Multi-pair Saran Pro monitor (saran_scanner.js) */
+  .scan-toast { min-width:min(290px, calc(100vw - 30px)) }
+  .scan-toast .sig-sub, .scan-toast .sig-meta { white-space:normal; overflow:visible; text-overflow:clip }
+  .scan-toast .scan-lv { margin-top:4px; color:var(--text); font:11px/1.5 var(--mono) }
+  .scan-toast .scan-lv b { color:var(--sig); font-weight:700 }
+  .scan-toast .scan-act { display:flex; align-items:center; gap:6px; margin-top:7px; flex-wrap:wrap }
+  .scan-toast .scan-open { background:color-mix(in srgb, var(--sig) 18%, transparent); color:var(--sig); border:1px solid color-mix(in srgb, var(--sig) 55%, var(--line)); border-radius:4px; padding:3px 9px; font:700 11px var(--mono); cursor:pointer }
+  .scan-toast .scan-open:hover { background:color-mix(in srgb, var(--sig) 30%, transparent) }
+  .scan-toast .scan-when { color:var(--dim); font:10px var(--mono); flex:1; white-space:nowrap }
+  .scan { font:11px/1.45 var(--mono) }
+  .scan .scan-top { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--grid) }
+  .scan .scan-stat { flex:1; min-width:0; color:var(--dim); font-size:10px; line-height:1.55 }
+  .scan .scan-stat b { color:var(--text); font-weight:700 }
+  .scan .scan-stat b.buy { color:var(--ok) } .scan .scan-stat b.sell { color:var(--bad) }
+  .scan .scan-btn { flex:none; background:var(--raised); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:4px 8px; font:600 10px var(--mono); cursor:pointer; white-space:nowrap }
+  .scan .scan-btn:hover:not(:disabled) { color:var(--accent); border-color:var(--accent) }
+  .scan .scan-btn:disabled { opacity:.5; cursor:default }
+  .scan .scan-msg { margin:0; padding:7px 12px; border-bottom:1px solid var(--grid); color:var(--dim); font-size:10px; background:color-mix(in srgb, var(--bg) 45%, transparent) }
+  .scan .scan-grp { padding:9px 12px 3px; font:700 9px var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--faint) }
+  .scan .scan-row { display:flex; align-items:center; gap:6px; padding:3px 12px; min-height:24px; border-top:1px solid color-mix(in srgb, var(--grid) 55%, transparent) }
+  .scan .scan-grp + .scan-row { border-top:0 }
+  .scan .scan-ck { display:flex; align-items:center; cursor:pointer; flex:none }
+  .scan .scan-ck input { margin:0; width:12px; height:12px; accent-color:var(--accent); cursor:pointer }
+  .scan .scan-sym { flex:1; min-width:0; display:flex; align-items:baseline; gap:5px; background:none; border:0; padding:2px 0; color:var(--text); font:700 11px var(--mono); text-align:left; cursor:pointer; white-space:nowrap; overflow:hidden }
+  .scan .scan-sym small { color:var(--faint); font:400 9px var(--mono) }
+  .scan .scan-sym:hover { color:var(--accent) }
+  .scan .scan-res { flex:none; font:700 10px var(--mono); color:var(--dim); white-space:nowrap; text-align:right }
+  .scan .scan-row.buy .scan-res { color:var(--ok) } .scan .scan-row.sell .scan-res { color:var(--bad) }
+  .scan .scan-row.err .scan-res { color:var(--bad); font-weight:400 }
+  .scan .scan-row.off { opacity:.5 }
+  .scan .scan-sub { padding:0 12px 5px 30px; color:var(--dim); font:10px/1.5 var(--mono); overflow-wrap:anywhere }
+  .scan .scan-sub b { color:var(--text); font-weight:600 }
+  .scan .scan-foot { padding:8px 12px 10px; border-top:1px solid var(--line); color:var(--dim); font-size:9.5px; line-height:1.55 }
 </style></head><body>
 <div id="app">
 <div id="bar">
@@ -284,12 +317,14 @@
 <nav id="rail">
   <button data-panel="indicators" title="Indicators, metrics, and strategies ( / )"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17l5-6 4 4 4-7 5 6"/><path d="M3 21h18"/></svg></button>
   <button data-panel="pine" title="Pine Editor: write, import and add your own Pine scripts"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg></button>
+  <button data-panel="scan" title="Monitor Saran Pro: pantau banyak pair sekaligus; sinyal yang lolos semua filter muncul sebagai notifikasi"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/><path d="M12 4V2M12 22v-2M4 12H2M22 12h-2"/></svg></button>
   <button data-panel="feeds" title="Feeds: broker connection status"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 14a8 8 0 0 1 12 0M5.5 11.5a4.5 4.5 0 0 1 7 0"/><circle cx="9" cy="14.5" r="1.2" fill="currentColor"/></svg></button>
   <button data-panel="settings" title="Settings: theme, colours, font" style="margin-top:auto;margin-bottom:6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </nav>
 <footer id="status"><span id="lights"></span><button id="restart" title="Restart this chart. For Remote MT5: reconnects the SSH link and, if configured, restarts the bridge. Drawings and indicators come back by themselves.">Restart chart</button><span id="restartMsg"></span><span id="hud"></span><span id="clock"></span></footer>
 </div>
-<script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/pine_convert.js" onerror="this.onerror=null;this.src='pine_convert.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/pine_style.js" onerror="this.onerror=null;this.src='pine_style.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/ind_core.js" onerror="this.onerror=null;this.src='ind_core.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/pine_library.js" onerror="this.onerror=null;this.src='pine_library.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/ind_dialog.js" onerror="this.onerror=null;this.src='ind_dialog.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/pine_editor.js" onerror="this.onerror=null;this.src='pine_editor.js'"></script>
+<script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/pine_convert.js" onerror="this.onerror=null;this.src='pine_convert.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/pine_style.js" onerror="this.onerror=null;this.src='pine_style.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/ind_core.js" onerror="this.onerror=null;this.src='ind_core.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/pine_library.js" onerror="this.onerror=null;this.src='pine_library.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/ind_dialog.js" onerror="this.onerror=null;this.src='ind_dialog.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/pine_editor.js" onerror="this.onerror=null;this.src='pine_editor.js'"></script>
+<script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/signal_alert.js" onerror="this.onerror=null;this.src='signal_alert.js'"></script><script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/saran_scanner.js" onerror="this.onerror=null;this.src='saran_scanner.js'"></script>
 <script>
 // TradeX: one shell over every broker and every chart engine.
 // Broker switch keeps the instrument (gold stays gold); engine switch keeps instrument, broker and timeframe.
@@ -357,12 +392,13 @@ async function init() {
   reconcileBroker();
   setInterval(pollStatus, 10000);
   paint(); loadEngine();
+  if (window.SaranScanner) window.SaranScanner.start();
 }
 function btn(text, fn, id) { const b = document.createElement("button"); b.textContent = text; b.dataset.id = id; b.onclick = fn; return b; }
 
 // Cover the chart while a switch is in flight, so a new label never sits on old candles.
 // A chart that cannot load keeps trying by itself every 15 s; the Restart button in the status bar forces it.
-let pending = null, coverTimer = null, coverRetry = null, blockedTried = new Set(), noteTimer = null;
+let pending = null, coverTimer = null, coverRetry = null, coverTries = 0, blockedTried = new Set(), noteTimer = null;
 function flashNote(text, ms = 9000) {
   const m = $("restartMsg"); m.textContent = text;
   clearTimeout(noteTimer); noteTimer = setTimeout(() => { if (m.textContent === text) m.textContent = ""; }, ms);
@@ -406,6 +442,11 @@ function waitForEngineBoot() {
 function onCoverTimeout() {
   if (!pending) return;
   if (frameDownloading()) { waitForEngineBoot(); return; }
+  if (coverTries < 1) {  // slow feed: keep waiting once instead of reloading the frame and restarting the download
+    coverTries++;
+    $("coverText").textContent = `Loading ${pending} ... (koneksi lambat, masih memuat candle)`;
+    clearTimeout(coverTimer); coverTimer = setTimeout(onCoverTimeout, 25000); return;
+  }
   $("coverText").textContent = `${pending}: no candles after 20 s. Trying again by itself; or press Restart chart below.`;
   retryLoad();
 }
@@ -414,7 +455,7 @@ function retryLoad() {
   coverRetry = setTimeout(() => { if (!pending) return; if (frameDownloading()) waitForEngineBoot(); else loadEngine(); }, 15000);
 }
 function cover(ticker) {
-  pending = ticker; clearTimeout(coverTimer); clearTimeout(coverRetry);
+  pending = ticker; coverTries = 0; clearTimeout(coverTimer); clearTimeout(coverRetry);
   $("coverText").textContent = `Loading ${ticker} ...`; $("cover").hidden = false;
   coverTimer = setTimeout(onCoverTimeout, 20000);
 }
@@ -462,6 +503,18 @@ function chooseBroker(b) {
     openDerivCrypto(alt);
   }
 }
+// Dipakai panel Monitor Saran Pro (saran_scanner.js): buka pair + TF + broker tertentu.
+window.openMarket = function (key, tf, broker, ticker) {
+  const i = inst(key); if (!i) return false;
+  const b = broker && i.brokers[broker] && brokerUp(broker) ? broker : bestBroker(i, st.broker);
+  if (!b) return false;
+  const opts = i.brokers[b] || [];
+  const want = ticker ? opts.find((o) => o.ticker === ticker) : null;
+  Object.assign(st, { key, broker: b, ticker: (want || opts[0]).ticker });
+  if (tf && TFS.some(([id]) => id === tf)) st.tf = tf;
+  push();
+  return true;
+};
 
 function paint() {
   const i = inst(st.key);
@@ -596,6 +649,7 @@ function renderIdeaResult(p) {
 function setIdeaCfg(cfg) {
   for (const [k] of IDEA_FILTERS) ideaCfg[k] = !!cfg[k];
   ideaSave(); syncIdeaUi(); renderIdeaResult(lastIdeaPlan);
+  if (window.SaranScanner) window.SaranScanner.recheck();
 }
 function applyIdeaFold() {
   const el = $("ideaPanel"); if (!el) return;
@@ -776,7 +830,7 @@ $("ipToggle").addEventListener("click", () => {
   try { localStorage.setItem("tradexIdeasFolded", c ? "1" : "0"); } catch (_) {}
 });
 document.querySelectorAll("#ideaPanel .ip-mode").forEach((b) => b.addEventListener("click", () => setIdeaCfg(IDEA_PRESETS[b.dataset.mode] || IDEA_PRESETS.rec)));
-document.querySelectorAll("#ideaPanel .ip-check").forEach((x) => x.addEventListener("change", () => { ideaCfg[x.dataset.id] = x.checked; ideaSave(); syncIdeaUi(); renderIdeaResult(lastIdeaPlan); }));
+document.querySelectorAll("#ideaPanel .ip-check").forEach((x) => x.addEventListener("change", () => { ideaCfg[x.dataset.id] = x.checked; ideaSave(); syncIdeaUi(); renderIdeaResult(lastIdeaPlan); if (window.SaranScanner) window.SaranScanner.recheck(); }));
 syncIdeaUi(); applyIdeaFold(); renderIdeaResult(null);
 
 // Instrument search: the TradingView-style Symbol Search window lives in symbol_search.js.
@@ -853,7 +907,7 @@ function paintStatus() {
 }
 
 // ---- Dock panels (right side). Each panel is one render function; more plug in here later. ----
-const PANELS = { feeds: renderFeeds, settings: renderSettings, pine: renderPine };
+const PANELS = { feeds: renderFeeds, settings: renderSettings, pine: renderPine, scan: () => { if (window.SaranScanner) window.SaranScanner.render(); } };
 
 // ---- Settings: theme preset, font, candle and interface colours. Saved for every engine; applied live. ----
 function themeChanged() {
@@ -941,6 +995,6 @@ document.getElementById("bar").addEventListener("wheel", (e) => {
   b.scrollLeft += e.deltaY; e.preventDefault();
 }, { passive: false });
 </script>
-<script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/layouts.js?v=20261227b" onerror="this.onerror=null;this.src='layouts.js?v=20261227b'"></script>
-<script src="https://raw.githack.com/muhdawam94/tradex-web/a4973b7/symbol_search.js" onerror="this.onerror=null;this.src='symbol_search.js'"></script>
+<script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/layouts.js?v=20261227b" onerror="this.onerror=null;this.src='layouts.js?v=20261227b'"></script>
+<script src="https://raw.githack.com/muhdawam94/tradex-web/cee5142/symbol_search.js" onerror="this.onerror=null;this.src='symbol_search.js'"></script>
 </body></html>
