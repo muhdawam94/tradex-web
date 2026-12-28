@@ -813,6 +813,39 @@
     };
   }
 
+  // ---------- Sinkron Saran Pro: terima verdict dari hub.html (parent) ----------
+  let saranCtx = null;
+  function setSaranCtx(v) {
+    if (!v || v.evt !== "tradex:saran" || v.cleared) {
+      if (!saranCtx) return;
+      saranCtx = null;
+    } else {
+      saranCtx = {
+        symbol: String(v.symbol || ""), tf: String(v.tf || ""), lolos: !!v.lolos,
+        dir: +v.dir > 0 ? 1 : (+v.dir < 0 ? -1 : 0), prob: Math.round(+v.prob) || 0,
+        pass: Math.round(+v.pass) || 0, enabled: Math.round(+v.enabled) || 0,
+        bestDir: +v.bestDir > 0 ? 1 : (+v.bestDir < 0 ? -1 : 0), bestPass: Math.round(+v.bestPass) || 0,
+        at: Date.now(),
+      };
+    }
+    if (window.AutoTrend && typeof window.AutoTrend.reset === "function") window.AutoTrend.reset();
+    else { modelSig = ""; model = null; }
+  }
+  function saranFor(symbol, tfKey) {
+    const s = saranCtx;
+    if (!s) return null;
+    if (s.symbol !== String(symbol || "") || s.tf !== String(tfKey || "")) return null;
+    if (Date.now() - s.at > 150000) return null;
+    return s;
+  }
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("message", (e) => {
+      const d = e && e.data;
+      if (!d || typeof d !== "object") return;
+      if (d.evt === "tradex:saran") setSaranCtx(d);
+    });
+  }
+
   function computeModel(bars, tf, symbol, nowMs) {
     if (!Array.isArray(bars) || bars.length < 28) return null;
     const tfKey = TF_SEC[tf] ? tf : "M5";
@@ -919,8 +952,60 @@
       if (pattern.bias >= 0) pattern.plans.push(patternPlanFor(pattern, 1, atr, lc, false));
       if (pattern.bias <= 0) pattern.plans.push(patternPlanFor(pattern, -1, atr, lc, false));
     }
-    const patterns = Array.isArray(patRes.all) && patRes.all.length ? patRes.all.slice(0, 5) : [pattern];
-    const forecast = buildForecast(bars, cn, atr, pattern, patRes.pivots, breakouts, pref, tag, tfKey);
+    // Sinkron Saran Pro: verdict dari hub.html (6 filter) menentukan arah pola chart.
+    const saran = saranFor(symbol, tfKey);
+    let patterns = Array.isArray(patRes.all) && patRes.all.length ? patRes.all.slice(0, 5) : [pattern];
+    const lcNow = bars[cn - 1].close;
+    if (saran) {
+      if (saran.lolos && saran.dir) {
+        const sd = saran.dir;
+        if (!pattern || pattern.bias !== sd) {
+          const alt = patterns.find((x) => x && x !== pattern && x.bias === sd);
+          if (alt) pattern = alt;
+          else {
+            let hi = -Infinity, lo = Infinity;
+            for (let k = Math.max(0, cn - 40); k < cn; k++) { hi = Math.max(hi, bars[k].high); lo = Math.min(lo, bars[k].low); }
+            hi = Math.min(finite(hi) ? hi : lcNow + atr, lcNow + 1.1 * atr);
+            lo = Math.max(finite(lo) ? lo : lcNow - atr, lcNow - 1.1 * atr);
+            if (!(hi > lo + 0.3 * atr)) { hi = lcNow + 0.8 * atr; lo = lcNow - 0.8 * atr; }
+            pattern = {
+              id: "saran", name: sd > 0 ? "TREN NAIK" : "TREN TURUN", bias: sd, strength: 0.6, phase: "TERBENTUK",
+              highBreak: hi, lowBreak: lo, height: Math.max(hi - lo, 1.2 * atr),
+              triggerUp: hi + 0.15 * atr, triggerDown: lo - 0.15 * atr, plans: [],
+              lines: [{ i1: Math.max(0, cn - 24), p1: hi, i2: cn - 1, p2: hi }, { i1: Math.max(0, cn - 24), p1: lo, i2: cn - 1, p2: lo }],
+            };
+          }
+        }
+        pattern.bias = sd;
+        pattern.synced = true; pattern.syncState = "lolos";
+        pattern.syncPass = saran.pass; pattern.syncEnabled = saran.enabled; pattern.syncProb = saran.prob;
+        pattern.phase = "SELARAS SARAN PRO " + saran.pass + "/" + saran.enabled + " LOLOS";
+        const cur = Array.isArray(pattern.plans) ? pattern.plans : [];
+        const same = cur.filter((pl) => pl && pl.dir === sd);
+        if (!same.length) same.push(patternPlanFor(pattern, sd, atr, lcNow, !!pattern.forming));
+        pattern.plans = same.slice(0, 1);
+        patterns = [pattern];
+        tag = sd > 0 ? "UP" : "DOWN";
+      } else {
+        pattern = Object.assign({}, pattern || {});
+        pattern.bias = 0; pattern.strength = 0; pattern.plans = [];
+        pattern.synced = true; pattern.syncState = "tunggu";
+        pattern.syncPass = saran.bestPass || saran.pass; pattern.syncEnabled = saran.enabled; pattern.syncProb = 0;
+        pattern.phase = saran.enabled ? ("MENUNGGU SARAN PRO (" + (saran.bestPass || saran.pass) + "/" + saran.enabled + ")") : "SARAN PRO: FILTER OFF";
+        patterns = [pattern];
+        tag = "RANGE";
+      }
+    }
+    let forecast = buildForecast(bars, cn, atr, pattern, patRes.pivots, breakouts, saran ? (saran.lolos ? saran.dir : 0) : pref, tag, tfKey);
+    if (saran) {
+      if (saran.lolos && saran.dir) {
+        const sp = clamp(Math.round(saran.prob || 50), 1, 99);
+        forecast.bull.prob = saran.dir > 0 ? sp : 100 - sp;
+        forecast.bear.prob = 100 - forecast.bull.prob;
+      } else {
+        forecast.bull.prob = 50; forecast.bear.prob = 50;
+      }
+    }
 
     return {
       symbol: String(symbol || ""), tf: tfKey, dir: tag === "UP" ? 1 : tag === "DOWN" ? -1 : 0, tag,
@@ -1304,6 +1389,13 @@
       const biasTxt = pat.bias > 0 ? "BULLISH ▲" : pat.bias < 0 ? "BEARISH ▼" : "NETRAL";
       const rows = [];
       rows.push({ t: `POLA: ${pat.name} · ${biasTxt} · ${pat.phase || "TERBENTUK"}${pat.forming ? " (tunggu konfirmasi)" : ""}`, size: 11, weight: 700, color: "#f2f6fa" });
+      if (pat.synced) {
+        const okS = pat.syncState === "lolos";
+        const sTxt = okS
+          ? `SINKRON SARAN PRO: ${pat.bias > 0 ? "BUY" : "SELL"} ${pat.syncProb || ""}% - ${pat.syncPass}/${pat.syncEnabled} FILTER LOLOS`
+          : (pat.syncEnabled ? `SINKRON SARAN PRO: TUNGGU - ${pat.syncPass}/${pat.syncEnabled} FILTER (belum ada sinyal)` : "SINKRON SARAN PRO: FILTER OFF - tidak sinkron");
+        rows.push({ t: sTxt, size: 9.5, weight: 700, color: okS ? (pat.bias > 0 ? "#9ff0c4" : "#ffb0ba") : "#ffd98a" });
+      }
       const plans = Array.isArray(pat.plans) ? pat.plans : [];
       for (const pl of plans.slice(0, 2)) {
         const up = pl.dir > 0, b = pl.breakout, rt = pl.retest;
@@ -1477,6 +1569,8 @@
     compute: computeModel,
     model: () => window.AutoTrend._model,
     reset() { modelSig = ""; model = null; window.AutoTrend._model = null; },
+    setSaran: (v) => { setSaranCtx(v); return saranCtx; },
+    saran: () => saranCtx,
   };
 
   if (typeof document !== "undefined" && typeof requestAnimationFrame === "function") {
