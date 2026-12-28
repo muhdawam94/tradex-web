@@ -3,7 +3,7 @@ Upstream project: https://github.com/saifullahshafin/open-source-tradingview (AG
 Upstream commit: unknown (web_dist was built locally from a non-git folder)
 Published web source (this repository, all deployed files under the repository root): https://github.com/muhdawam94/tradex-web
 Published site: https://muhdawam94.github.io/tradex-web/
-Built (UTC): 2026-12-28 18:22
+Built (UTC): 2026-12-28 19:19
 
 Local web-build changes relative to upstream:
 - hub/web/feeds_web.js: status probes are awaitable and never stay stuck on "checking ...".
@@ -15,6 +15,7 @@ Local web-build changes relative to upstream:
 - scripts/build_web.py: relative sign-in links, subfolder-safe 404/signin forwarding, PWA manifest and icons, .nojekyll.
 - hub/*.html: mobile viewport meta; version query on layouts.js and api_shim.js so refreshed pages load the new scripts.
 - hub/hub.html: chart boot watchdog no longer reloads the chart iframe while the engine script (vela.bundle.js, ~3 MB) is still downloading. On a slow connection it waits and shows "Memuat engine chart ..." instead of cancelling the download and restarting every 35 s (which left the chart loading forever and hid Analisa Pro).
-- scripts/build_web.py: in the built HTML pages, static JS <script src> URLs are pointed at the Cloudflare-backed mirror https://raw.githack.com/muhdawam94/tradex-web/ada662a/ (pinned commit of this same public repository) with an onerror fallback to the local copy. GitHub Pages was ~10-20 KB/s on the user's mobile link (vela.bundle.js took 60-90 s); the mirror serves the same file ~14x faster there. HTML, CSS, images and JSON stay local to this repository.
+- scripts/build_web.py: in the built HTML pages, static JS <script src> URLs are pointed at the Cloudflare-backed mirror https://raw.githack.com/muhdawam94/tradex-web/a4973b7/ (pinned commit of this same public repository) with an onerror fallback to the local copy. GitHub Pages was ~10-20 KB/s on the user's mobile link (vela.bundle.js took 60-90 s); the mirror serves the same file ~14x faster there. HTML, CSS, images and JSON stay local to this repository.
+- hub/hub.html + hub/auto_trend.js: Pola chart (AutoTrend) is synced to the Saran Pro verdict. The shell computes the 6-filter verdict (same logic as the Saran Pro panel) and posts {evt:"tradex:saran"} to the chart iframe; the pattern banner, pattern bias, entry/SL/TP plans and NAIK/TURUN forecast follow it. When a side passes all active filters the chart forces that direction (matching ordered pattern or trend fallback, labeled "SELARAS SARAN PRO x/y LOLOS"); when no side passes, the pattern is neutral ("MENUNGGU SARAN PRO (x/y)", 50/50, no entry plans).
 
 Desktop-only backend (Python server, MT5, logs) is not part of this static web build.
