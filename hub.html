@@ -388,11 +388,35 @@ function showBlockedCover() {
   });
   box.appendChild(row);
 }
-function retryLoad() { clearTimeout(coverRetry); coverRetry = setTimeout(() => { if (pending) loadEngine(); }, 15000); }
+// The engine scripts (vela.bundle.js, ~3 MB) take a while on a slow link. Reloading the frame before they finish
+// cancels the download and starts it over, so the chart never loaded there (reported 2026-12-28). While the frame
+// document is still loading, keep waiting instead of retrying.
+function frameDownloading() {
+  try { const d = $("frame").contentDocument; return !!(d && d.readyState === "loading"); } catch (_) { return false; }
+}
+function waitForEngineBoot() {
+  if (!pending) return;
+  if (!frameDownloading()) {  // scripts finished downloading: give the engine time to boot and fetch candles (slow link: candles are slow too)
+    $("coverText").textContent = `Loading ${pending} ...`;
+    clearTimeout(coverTimer); coverTimer = setTimeout(onCoverTimeout, 45000); return;
+  }
+  $("coverText").textContent = `Memuat engine chart untuk ${pending} ... koneksi lambat, masih mengunduh (mohon tunggu).`;
+  clearTimeout(coverTimer); coverTimer = setTimeout(waitForEngineBoot, 3000);
+}
+function onCoverTimeout() {
+  if (!pending) return;
+  if (frameDownloading()) { waitForEngineBoot(); return; }
+  $("coverText").textContent = `${pending}: no candles after 20 s. Trying again by itself; or press Restart chart below.`;
+  retryLoad();
+}
+function retryLoad() {
+  clearTimeout(coverRetry);
+  coverRetry = setTimeout(() => { if (!pending) return; if (frameDownloading()) waitForEngineBoot(); else loadEngine(); }, 15000);
+}
 function cover(ticker) {
   pending = ticker; clearTimeout(coverTimer); clearTimeout(coverRetry);
   $("coverText").textContent = `Loading ${ticker} ...`; $("cover").hidden = false;
-  coverTimer = setTimeout(() => { if (pending) { $("coverText").textContent = `${ticker}: no candles after 20 s. Trying again by itself; or press Restart chart below.`; retryLoad(); } }, 20000);
+  coverTimer = setTimeout(onCoverTimeout, 20000);
 }
 // Restart button. Remote MT5 has a server side to restart (the chart server runs the steps); any other feed reconnects when the chart reloads.
 async function restartChart() {

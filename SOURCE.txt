@@ -3,7 +3,7 @@ Upstream project: https://github.com/saifullahshafin/open-source-tradingview (AG
 Upstream commit: unknown (web_dist was built locally from a non-git folder)
 Published web source (this repository, all deployed files under the repository root): https://github.com/muhdawam94/tradex-web
 Published site: https://muhdawam94.github.io/tradex-web/
-Built (UTC): 2026-12-28 15:52
+Built (UTC): 2026-12-28 16:13
 
 Local web-build changes relative to upstream:
 - hub/web/feeds_web.js: status probes are awaitable and never stay stuck on "checking ...".
@@ -14,5 +14,6 @@ Local web-build changes relative to upstream:
 - hub/layouts.js: backup export/import (.json) for layouts, indicator templates and workspace settings (Saran Pro/Analisa Pro panel prefs, chart/theme prefs, drawing and indicator favourites, recent symbols); the imported workspace is applied and the newest layout is opened again.
 - scripts/build_web.py: relative sign-in links, subfolder-safe 404/signin forwarding, PWA manifest and icons, .nojekyll.
 - hub/*.html: mobile viewport meta; version query on layouts.js and api_shim.js so refreshed pages load the new scripts.
+- hub/hub.html: chart boot watchdog no longer reloads the chart iframe while the engine script (vela.bundle.js, ~3 MB) is still downloading. On a slow connection it waits and shows "Memuat engine chart ..." instead of cancelling the download and restarting every 35 s (which left the chart loading forever and hid Analisa Pro).
 
 Desktop-only backend (Python server, MT5, logs) is not part of this static web build.
