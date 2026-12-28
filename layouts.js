@@ -18,6 +18,28 @@
   };
   const cleanInds = () => INDS.map((x) => { const y = { ...x }; delete y.err; delete y.pending; delete y.wait; delete y.notes; delete y.convFrom; return y; });
   const themeNow = () => { try { return JSON.parse(lsGet("chartHubTheme", "{}")); } catch (_) { return {}; } };
+  // Workspace settings that travel with a backup: chart/panel prefs and favourites, never the local layout pointer,
+  // unsaved chart draft, guest layout store or floating bar coordinates.
+  const WS_KEEP = /^(chartHub|tradex)/, WS_SKIP = /^(chartHubDraft$|chartHubLayoutId$|tradexWebLayouts$|tradexFavBar$|txws)/;
+  const isPref = (k, v) => typeof k === "string" && typeof v === "string" && k.length <= 80 && v.length <= 250000 && WS_KEEP.test(k) && !WS_SKIP.test(k);
+  function readPrefs() {
+    const out = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i), v = k == null ? null : localStorage.getItem(k);
+        if (isPref(k, v)) out[k] = v;
+      }
+    } catch (_) {}
+    return out;
+  }
+  function applyPrefs(prefs) {
+    let n = 0;
+    for (const [k, v] of Object.entries(prefs || {})) {
+      if (!isPref(k, v)) continue;
+      try { localStorage.setItem(k, v); n++; } catch (_) {}
+    }
+    return n;
+  }
   const summary = () => `${st.key} ${(TFS.find((t) => t[0] === st.tf) || [0, st.tf])[1]} · ${INDS.length} indicator${INDS.length === 1 ? "" : "s"}`;
 
   async function buildDoc() {
@@ -104,7 +126,8 @@
     try {
       setState("Preparing backup...");
       await refreshList();
-      const out = { v: 1, app: "TradeX", exported_at: Math.floor(Date.now() / 1000), layouts: {}, templates: {} };
+      const prefs = readPrefs();
+      const out = { v: 1, app: "TradeX", exported_at: Math.floor(Date.now() / 1000), workspace: { v: 1, prefs }, layouts: {}, templates: {} };
       for (const kind of ["layouts", "templates"]) {
         for (const item of list[kind] || []) {
           const d = await api("?kind=" + kind + "&id=" + encodeURIComponent(item.id));
@@ -112,14 +135,14 @@
         }
       }
       const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
-      const a = document.createElement("a"); a.href = url; a.download = "tradex-layouts-" + new Date().toISOString().slice(0, 10) + ".json";
+      const a = document.createElement("a"); a.href = url; a.download = "tradex-backup-" + new Date().toISOString().slice(0, 10) + ".json";
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
-      setState("Backup exported");
+      setState(`Backup exported (${Object.keys(prefs).length} settings)`);
     } catch (e) { setState("Export failed: " + e.message); }
   }
   function parseBackup(raw) {
     let data; try { data = JSON.parse(raw); } catch (_) { throw new Error("file is not valid JSON"); }
-    const rows = [];
+    const rows = [], prefs = {};
     for (const kind of ["layouts", "templates"]) {
       const group = data && data[kind] && typeof data[kind] === "object" && !Array.isArray(data[kind]) ? data[kind] : {};
       for (const [id, v] of Object.entries(group)) {
@@ -127,23 +150,31 @@
         rows.push({ kind, name: String(v.name || "Untitled").trim().slice(0, 60) || "Untitled", summary: String(v.summary || "").slice(0, 120), saved_at: +v.saved_at || 0, doc: v.doc });
       }
     }
-    return rows;
+    const ws = data && data.workspace && typeof data.workspace === "object" && !Array.isArray(data.workspace) ? data.workspace : {};
+    for (const [k, v] of Object.entries(ws.prefs && typeof ws.prefs === "object" && !Array.isArray(ws.prefs) ? ws.prefs : {})) {
+      if (isPref(k, v)) prefs[k] = v;
+    }
+    return { rows, prefs };
   }
   async function importBackup(file) {
     if (!file) return;
     setState("Importing " + file.name + "...");
     try {
-      const rows = parseBackup(await file.text());
-      if (!rows.length) throw new Error("no layouts or indicator templates found in that file");
+      const { rows, prefs } = parseBackup(await file.text());
+      const prefN = Object.keys(prefs).length;
+      if (!rows.length && !prefN) throw new Error("no layouts, indicator templates or workspace settings found in that file");
       let latest = null, n = 0;
       for (const row of rows.sort((a, b) => a.saved_at - b.saved_at)) {
         const r = await api("/save", { kind: row.kind, name: row.name, summary: row.summary, doc: row.doc });
         n++;
         if (row.kind === "layouts" && (!latest || row.saved_at >= latest.saved_at)) latest = { id: r.id, name: row.name, saved_at: row.saved_at };
       }
+      const applied = applyPrefs(prefs);
       await refreshList();
-      if (latest) { setState(`Imported ${n} item${n === 1 ? "" : "s"}; opening ${latest.name}...`); await loadLayout(latest.id); return; }
-      setState(`Imported ${n} template${n === 1 ? "" : "s"}`); if (!menu.hidden) render();
+      const what = `${n} item${n === 1 ? "" : "s"}` + (applied ? ` + ${applied} settings` : "");
+      if (latest) { setState(`Imported ${what}; opening ${latest.name}...`); await loadLayout(latest.id); return; }
+      if (applied) { setState(`Imported ${what}. Reloading...`); location.reload(); return; }
+      setState(`Imported ${what}`); if (!menu.hidden) render();
     } catch (e) { setState("Import failed: " + e.message); }
   }
 

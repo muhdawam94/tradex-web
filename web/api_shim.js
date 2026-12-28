@@ -5,6 +5,12 @@
   "use strict";
   window.TRADEX_WEB = true;
   window.TX_DEFAULT_PRESET = "tradex";   // brand theme (tradex_brand/CORE) for every new visitor; Settings can still change it
+  // First visit in the browser: start on a Vela market that loads reliably on mobile (ETHUSD M30), so Analisa Pro,
+  // Saran Pro, patterns, FVG and signals are visible at once. Any saved chartHub (import/older visit) still wins.
+  try {
+    if (window.parent === window && !localStorage.getItem("chartHub"))
+      localStorage.setItem("chartHub", JSON.stringify({ engine: "vela", key: "ETHUSD", broker: "deriv", ticker: "cryETHUSD", tf: "M30" }));
+  } catch (_) {}
   for (const [rel, size, href] of [["icon", "32x32", "web/brand/icon-32.png"], ["icon", "64x64", "web/brand/icon-64.png"], ["apple-touch-icon", "256x256", "web/brand/icon-256.png"]]) {
     const l = document.createElement("link"); l.rel = rel; l.sizes = size; l.type = "image/png"; l.href = href; document.head.appendChild(l);
   }

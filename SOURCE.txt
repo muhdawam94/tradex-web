@@ -3,16 +3,16 @@ Upstream project: https://github.com/saifullahshafin/open-source-tradingview (AG
 Upstream commit: unknown (web_dist was built locally from a non-git folder)
 Published web source (this repository, all deployed files under the repository root): https://github.com/muhdawam94/tradex-web
 Published site: https://muhdawam94.github.io/tradex-web/
-Built (UTC): 2026-12-26 20:36
+Built (UTC): 2026-12-28 15:52
 
 Local web-build changes relative to upstream:
 - hub/web/feeds_web.js: status probes are awaitable and never stay stuck on "checking ...".
-- hub/web/api_shim.js: /api/status waits for the first probes; ws/wss support.
+- hub/web/api_shim.js: /api/status waits for the first probes; ws/wss support; first visit defaults to ETHUSD M30 on Deriv (Vela) so Analisa Pro, Saran Pro, patterns and FVG are visible at once.
 - hub/web/auth_web.js: relative redirects for a GitHub Pages subfolder; copies guest layouts into a new empty account once on sign-in.
 - hub/web/account_web.js: registry-independent redirect after account deletion.
 - hub/web/workspace_web.js: signed-in workspace sync (Saran Pro/Analisa Pro panel state, chart theme, drawing/indicator favourites, recent symbols, chart prefs) through tradex_docs vault row "web-ui-v1".
-- hub/layouts.js: backup export/import (.json) for layouts and indicator templates, active layout restored after import.
+- hub/layouts.js: backup export/import (.json) for layouts, indicator templates and workspace settings (Saran Pro/Analisa Pro panel prefs, chart/theme prefs, drawing and indicator favourites, recent symbols); the imported workspace is applied and the newest layout is opened again.
 - scripts/build_web.py: relative sign-in links, subfolder-safe 404/signin forwarding, PWA manifest and icons, .nojekyll.
-- hub/*.html: mobile viewport meta.
+- hub/*.html: mobile viewport meta; version query on layouts.js and api_shim.js so refreshed pages load the new scripts.
 
 Desktop-only backend (Python server, MT5, logs) is not part of this static web build.
