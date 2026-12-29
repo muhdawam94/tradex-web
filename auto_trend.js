@@ -991,9 +991,9 @@
   function ensureCanvas(root, w, h, dpr) {
     let c = canvasEl;
     if (!c) { c = document.createElement("canvas"); c.id = "txAutoTrendCanvas"; canvasEl = c; }
-    if (c.parentNode !== root) {
-      c.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;display:block";
-      root.appendChild(c);
+    if (c.parentNode !== root || c !== root.lastElementChild) {
+      c.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;display:block;z-index:2";
+      root.appendChild(c);   // also re-raise when Vela appended other overlay children after a reload
     }
     if (c.style.width !== w + "px") c.style.width = w + "px";
     if (c.style.height !== h + "px") c.style.height = h + "px";
@@ -1469,7 +1469,7 @@
     } catch (_) {}
   }
 
-  let model = null, modelSig = "", lastAt = 0, roomKey = "", labelDigits = 0, lastComputeErr = "", lastPaintErr = "";
+  let model = null, modelSig = "", lastAt = 0, roomKey = "", labelDigits = 0, lastComputeErr = "", lastPaintErr = "", lastRoot = null, lastProj = null;
 
   function dataNow() {
     if (typeof window.labData === "function") {
@@ -1487,10 +1487,14 @@
 
   function step() {
     const nowMs = Date.now();
-    if (nowMs - lastAt < 100) return;
+    if (nowMs - lastAt < (model ? 100 : 250)) return;
     lastAt = nowMs;
     const layer = layerInfo();
     if (!layer || !layer.root || !layer.projector) return;
+    // A rebuilt chart (layout apply, pane/root replacement) must get a fresh compute + forecast room.
+    if (layer.root !== lastRoot || layer.projector !== lastProj) {
+      lastRoot = layer.root; lastProj = layer.projector; modelSig = ""; roomKey = "";
+    }
     const enabled = !(window.AutoTrend && window.AutoTrend.enabled === false);
     const d = enabled ? dataNow() : null;
     if (!d) {
@@ -1502,11 +1506,15 @@
     labelDigits = symbolDigits(symbol);
     const cn = closedCount(bars, tf, nowMs);
     const last = bars[bars.length - 1];
+    if (!last || !(cn > 0)) return;
     const sig = [symbol, tf, bars.length, cn, last.time, last.close, last.high, last.low].join("|");
-    if (sig !== modelSig) {
-      try { model = computeModel(bars, tf, symbol, nowMs); modelSig = sig; lastComputeErr = ""; }
-      catch (e) {
-        model = null;
+    if (sig !== modelSig || !model) {
+      try {
+        const m = computeModel(bars, tf, symbol, nowMs);
+        if (m) { model = m; modelSig = sig; lastComputeErr = ""; }
+        else { model = null; modelSig = ""; }   // never cache a temporary empty result: retry as the chart fills
+      } catch (e) {
+        model = null; modelSig = "";
         const msg = String((e && e.stack) || e);
         if (msg !== lastComputeErr) { lastComputeErr = msg; console.warn("[auto trend]", e); }
       }
@@ -1520,6 +1528,8 @@
     try { reserveForecastRoom(layer, model); } catch (_) {}
   }
 
+  function kick() { lastAt = 0; try { step(); } catch (_) {} }
+
   function loop() {
     try { step(); } catch (_) {}
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(loop);
@@ -1530,12 +1540,21 @@
     _model: null,
     compute: computeModel,
     model: () => window.AutoTrend._model,
-    reset() { modelSig = ""; model = null; window.AutoTrend._model = null; },
+    reset() { modelSig = ""; model = null; window.AutoTrend._model = null; roomKey = ""; lastAt = 0; },
+    kick,
     setSaran: (v) => { setSaranCtx(v); return saranCtx; },
     saran: () => saranCtx,
   };
 
   if (typeof document !== "undefined" && typeof requestAnimationFrame === "function") {
     requestAnimationFrame(loop);
+  }
+  // Watchdog: rAF alone can be paused or never start in a background/reloaded frame, which left Chart Pro blank
+  // until a second refresh. The timer (plus focus/visibility/return events) always revives the overlay.
+  if (typeof window !== "undefined") {
+    if (typeof setInterval === "function") setInterval(kick, 350);
+    ["pageshow", "focus", "resize", "orientationchange"].forEach((ev) => window.addEventListener(ev, kick));
+    try { window.addEventListener("tx:bars", kick); } catch (_) {}
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (!document.hidden) kick(); });
   }
 })();

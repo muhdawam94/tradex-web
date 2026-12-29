@@ -58,7 +58,7 @@
 <script src="https://raw.githack.com/muhdawam94/tradex-web/c8c846b/drawing_favbar.js" onerror="this.onerror=null;this.src='drawing_favbar.js'"></script>
 <script src="https://raw.githack.com/muhdawam94/tradex-web/c8c846b/orderflow_autofit.js" onerror="this.onerror=null;this.src='orderflow_autofit.js'"></script>
 <script>
-let lastBars = [], lastDataSymbol = "", lastDataTF = "";
+let lastBars = [], lastDataSymbol = "", lastDataTF = ""; let mainReqSeq = 0, mainAppliedSeq = 0;
 const slowBinOldest = new Map();  // symbol|tf -> oldest bar time (ms) served for slow local Binance history
 window.labData = () => ({ bars: lastBars, symbol: lastDataSymbol || window.LabDefaultSymbol, tf: lastDataTF || window.LabDefaultTF });
 // Tickers drawn by the hub's + Compare (indicator keys "cmp:<ticker>:<stamp>" in the hub's saved indicator list).
@@ -99,6 +99,10 @@ const provider = {
     const pageCap = src === "binance" && !rawTicker.startsWith("BINF_") ? 10000 : 3000;
     // Feeds cap one reply (remote MT5 5000, Bybit/Binance 1000). Vela treats a short reply as "no older history exists",
     // so page backwards here until we have what Vela asked for, or the feed runs out (2026-11-13).
+    // Only the newest request for the active chart may publish lastBars/lastDataSymbol/lastDataTF. A slow older
+    // request (old symbol/timeframe during a layout restore or a switch) finishing last used to overwrite them,
+    // so AutoTrend computed on bars of another market and the chart overlay stayed empty.
+    const mainReq = range.to == null && !isCmp, reqSeq = mainReq ? ++mainReqSeq : 0;
     let out = [], to = range.to;
     for (let page = 0; page < 40 && out.length < want; page++) {
       // one page at most 3000 bars: the MT5 bridge refuses longer date ranges (D1 x 10000 = "invalid datetime
@@ -113,7 +117,20 @@ const provider = {
       to = out[0].time - 1;
     }
     if (range.from && !isCmp) out = out.filter((b) => b.time >= range.from);
-    if (!range.to && !isCmp) { lastBars = out; lastDataSymbol = String(ticker).replace(/^lab:/, ""); lastDataTF = tf; setTimeout(applyTheme, 400); try { if (window.SignalAlert && window.SignalAlert.check) setTimeout(window.SignalAlert.check, 0); } catch (_) {} }  // the volume indicator mounts with the data: colour it then
+    if (mainReq && out.length) {
+      let cur = null;
+      try {
+        const st = ws.getState(), id = st.activeCellId;
+        const c = (st.charts || []).find((x) => x.id === id) || (st.charts || [])[0];
+        if (c) cur = { symbol: String(c.symbol || "").replace(/^lab:/, ""), tf: LabTF.fromAny(c.timeframe) };
+      } catch (_) {}
+      const same = !cur || (cur.symbol === rawTicker && String(cur.tf) === String(tf));
+      if (reqSeq >= mainAppliedSeq && same) {
+        mainAppliedSeq = reqSeq; lastBars = out; lastDataSymbol = rawTicker; lastDataTF = tf;
+        setTimeout(applyTheme, 400); try { if (window.SignalAlert && window.SignalAlert.check) setTimeout(window.SignalAlert.check, 0); } catch (_) {}  // the volume indicator mounts with the data: colour it then
+        try { window.dispatchEvent(new CustomEvent("tx:bars", { detail: { symbol: rawTicker, tf } })); } catch (_) {}
+      }
+    }
     if (slowBin && out.length) slowBinOldest.set(rawTicker + "|" + tf, out[0].time);
     return out;
   },
