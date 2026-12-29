@@ -20,6 +20,25 @@
   const DESKTOP = REPO + "/blob/main/docs/WALKTHROUGH.md";
   const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
   const DEPTH = { okx: 1500, coinbase: 3000 };   // candles per chart on paged feeds (Kraken itself stops at 720)
+  // Deriv refuses bursts above ~27 candle calls a minute while the chart, Saran Pro and the scanner keep asking for
+  // the same candles. Cache one answer per symbol/timeframe (the latest series until its bar closes, a past range for
+  // 15 min), share it with smaller-limit callers, and fall back to a stale copy if Deriv still refuses (2026-12-29).
+  const dHist = new Map();
+  async function derivBars(sym, tf, limit, to) {
+    const g = (F.SEC[tf] || 300) * 1000, now = Date.now(), key = sym + "|" + tf + "|" + (to ? Math.floor(to / 1000) : 0);
+    const ent = dHist.get(key);
+    const okAge = ent && (to ? now - ent.at < 900000 : Math.floor(ent.at / g) === Math.floor(now / g));
+    if (okAge && (ent.limit >= limit || ent.rows.length >= limit)) return ent.rows.slice(-limit);
+    try {
+      const rows = await F.feeds.deriv.history(sym, tf, limit, to);
+      dHist.set(key, { rows, at: now, limit: to ? limit : Math.max(limit, rows.length) });
+      if (dHist.size > 80) for (const k of [...dHist.keys()].slice(0, 20)) dHist.delete(k);
+      return rows.slice(-limit);
+    } catch (e) {
+      if (ent && ent.rows.length) return ent.rows.slice(-limit);
+      throw e;
+    }
+  }
   const DESKTOP_ONLY = { error: "This part needs the free desktop version of TradeX (it runs a small server on your PC)." };
 
   // ---- market lists: made at build time (hub/web/data/), same shape as the desktop server's answers ----
@@ -113,6 +132,7 @@
           if (to && to <= oldest + F.SEC[tf] * 1000 * 50) return json([]);
           limit = Math.min(limit, to ? Math.max(1, Math.floor((to - oldest) / 1000 / F.SEC[tf])) : depth);
         }
+        if (src === "deriv") return json(await derivBars(q.get("symbol") || "BTCUSD", tf, limit, to));
         return json(await feed.history(q.get("symbol") || "BTCUSD", tf, limit, to));
       }
       if (p.startsWith("/api/orderflow/") && window.TXWebOrderflow) {

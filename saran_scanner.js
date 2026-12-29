@@ -317,6 +317,7 @@
   function scanNow(opts) {
     opts = opts || {};
     if (!state.started) return;
+    state.bootPending = false;
     const keys = (opts.only && opts.only.length ? opts.only : [...state.watched]).filter((k) => state.watched.has(k));
     render();
     if (!keys.length || enabledCount() === 0) return;
@@ -326,7 +327,7 @@
   }
 
   function scheduleTick() {
-    if (!state.started || state.busy || enabledCount() === 0) return;
+    if (!state.started || state.busy || state.bootPending || enabledCount() === 0) return;
     if (typeof window.SignalAlert === "undefined" || !window.SignalAlert || typeof window.SignalAlert.buildPlan !== "function") return;
     const nowSec = Math.floor(Date.now() / 1000), nowMs = Date.now();
     const due = [];
@@ -353,7 +354,7 @@
       if (it.plan) applyVerdict(it, nowSec, true);
       else if (en > 0 && !it.error && !it.insufficient && !it.loading) missing.push(k);
     }
-    if (missing.length && !state.busy) scanNow({ only: missing, force: false });
+    if (missing.length && !state.busy && !state.bootPending) scanNow({ only: missing, force: false });
     else render();
   }
 
@@ -479,6 +480,23 @@
     d.scrollTop = sc;
   }
 
+  // First pass after a page load is spread over the watched pairs (one every few seconds) so the radar does not send
+  // ~20 Deriv candle requests at once on top of the chart + Saran Pro load and trip Deriv's rate limit (2026-12-29).
+  function bootScan() {
+    const keys = [...state.watched];
+    let i = 0;
+    state.bootPending = true;
+    const step = () => {
+      if (!state.started || !state.bootPending) return;
+      if (i >= keys.length) { state.bootPending = false; return; }
+      if (state.busy) { state.boot = setTimeout(step, 1200); return; }
+      const k = keys[i++];
+      if (state.watched.has(k) && enabledCount() > 0) scanKeys([k], true);
+      state.boot = setTimeout(step, 3200);
+    };
+    state.boot = setTimeout(step, 7000);
+  }
+
   function start() {
     if (state.started) return;
     state.started = true;
@@ -486,7 +504,7 @@
     try { if (typeof PANELS !== "undefined" && PANELS) PANELS.scan = render; } catch (_) {}
     state.timer = setInterval(scheduleTick, TICK_MS);
     render();
-    if (enabledCount() > 0) scanNow({ force: true });
+    if (enabledCount() > 0) bootScan();
   }
 
   window.SaranScanner = {
