@@ -956,56 +956,18 @@
     const saran = saranFor(symbol, tfKey);
     let patterns = Array.isArray(patRes.all) && patRes.all.length ? patRes.all.slice(0, 5) : [pattern];
     const lcNow = bars[cn - 1].close;
-    if (saran) {
-      if (saran.lolos && saran.dir) {
-        const sd = saran.dir;
-        if (!pattern || pattern.bias !== sd) {
-          const alt = patterns.find((x) => x && x !== pattern && x.bias === sd);
-          if (alt) pattern = alt;
-          else {
-            let hi = -Infinity, lo = Infinity;
-            for (let k = Math.max(0, cn - 40); k < cn; k++) { hi = Math.max(hi, bars[k].high); lo = Math.min(lo, bars[k].low); }
-            hi = Math.min(finite(hi) ? hi : lcNow + atr, lcNow + 1.1 * atr);
-            lo = Math.max(finite(lo) ? lo : lcNow - atr, lcNow - 1.1 * atr);
-            if (!(hi > lo + 0.3 * atr)) { hi = lcNow + 0.8 * atr; lo = lcNow - 0.8 * atr; }
-            pattern = {
-              id: "saran", name: sd > 0 ? "TREN NAIK" : "TREN TURUN", bias: sd, strength: 0.6, phase: "TERBENTUK",
-              highBreak: hi, lowBreak: lo, height: Math.max(hi - lo, 1.2 * atr),
-              triggerUp: hi + 0.15 * atr, triggerDown: lo - 0.15 * atr, plans: [],
-              lines: [{ i1: Math.max(0, cn - 24), p1: hi, i2: cn - 1, p2: hi }, { i1: Math.max(0, cn - 24), p1: lo, i2: cn - 1, p2: lo }],
-            };
-          }
-        }
-        pattern.bias = sd;
-        pattern.synced = true; pattern.syncState = "lolos";
-        pattern.syncPass = saran.pass; pattern.syncEnabled = saran.enabled; pattern.syncProb = saran.prob;
-        pattern.phase = "SELARAS SARAN PRO " + saran.pass + "/" + saran.enabled + " LOLOS";
-        const cur = Array.isArray(pattern.plans) ? pattern.plans : [];
-        const same = cur.filter((pl) => pl && pl.dir === sd);
-        if (!same.length) same.push(patternPlanFor(pattern, sd, atr, lcNow, !!pattern.forming));
-        pattern.plans = same.slice(0, 1);
-        patterns = [pattern];
-        tag = sd > 0 ? "UP" : "DOWN";
-      } else {
-        pattern = Object.assign({}, pattern || {});
-        pattern.bias = 0; pattern.strength = 0; pattern.plans = [];
-        pattern.synced = true; pattern.syncState = "tunggu";
-        pattern.syncPass = saran.bestPass || saran.pass; pattern.syncEnabled = saran.enabled; pattern.syncProb = 0;
-        pattern.phase = saran.enabled ? ("MENUNGGU SARAN PRO (" + (saran.bestPass || saran.pass) + "/" + saran.enabled + ")") : "SARAN PRO: FILTER OFF";
-        patterns = [pattern];
-        tag = "RANGE";
+    // Chart Pro berdiri sendiri: Saran Pro hanya memberi catatan, tidak mengubah pola.
+    if (pattern) {
+      pattern = Object.assign({}, pattern);
+      const broke = /BREAKOUT|BREAKDOWN/.test(pattern.phase || "");
+      let note = broke ? "" : " · BELUM BREAKOUT, JANGAN ENTRY";
+      if (saran && saran.lolos && saran.dir && pattern.bias) {
+        note += saran.dir === pattern.bias ? " · SEARAH SARAN PRO" : " · BERLAWANAN DGN SARAN PRO, LEWATI";
       }
+      pattern.phase = (pattern.phase || "TERBENTUK") + note;
+      patterns = [pattern].concat(patterns.filter((x) => x && x.id !== pattern.id));
     }
-    let forecast = buildForecast(bars, cn, atr, pattern, patRes.pivots, breakouts, saran ? (saran.lolos ? saran.dir : 0) : pref, tag, tfKey);
-    if (saran) {
-      if (saran.lolos && saran.dir) {
-        const sp = clamp(Math.round(saran.prob || 50), 1, 99);
-        forecast.bull.prob = saran.dir > 0 ? sp : 100 - sp;
-        forecast.bear.prob = 100 - forecast.bull.prob;
-      } else {
-        forecast.bull.prob = 50; forecast.bear.prob = 50;
-      }
-    }
+    const forecast = buildForecast(bars, cn, atr, pattern, patRes.pivots, breakouts, pref, tag, tfKey);
 
     return {
       symbol: String(symbol || ""), tf: tfKey, dir: tag === "UP" ? 1 : tag === "DOWN" ? -1 : 0, tag,
