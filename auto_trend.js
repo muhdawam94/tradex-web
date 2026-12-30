@@ -1530,11 +1530,9 @@
     lastAt = nowMs; lastVpKey = vk;
     const enabled = !(window.AutoTrend && window.AutoTrend.enabled === false);
     const d = enabled ? dataNow() : null;
-    if (!d) {
-      if (model || canvasEl) { try { paintModel(null, null, layer); } catch (_) {} }
-      model = null; modelSig = ""; if (window.AutoTrend) window.AutoTrend._model = null;
-      return;
-    }
+    // Data can be momentarily missing while Vela swaps feeds/layouts. Keep the last good overlay
+    // (and the model) instead of blanking Chart Pro; the watchdog retries on the next tick.
+    if (!d) return;
     const bars = d.bars, tf = String(d.tf || "M5"), symbol = String(d.symbol || "");
     labelDigits = symbolDigits(symbol);
     const cn = closedCount(bars, tf, nowMs);
@@ -1545,11 +1543,12 @@
       try {
         const m = computeModel(bars, tf, symbol, nowMs);
         if (m) { model = m; modelSig = sig; lastComputeErr = ""; }
-        else { model = null; modelSig = ""; }   // never cache a temporary empty result: retry as the chart fills
+        else if (model && (model.symbol !== symbol || model.tf !== tf)) { model = null; modelSig = ""; }
+        // else: same market, incomplete/odd data -> keep the last good model visible and retry
       } catch (e) {
-        model = null; modelSig = "";
         const msg = String((e && e.stack) || e);
         if (msg !== lastComputeErr) { lastComputeErr = msg; console.warn("[auto trend]", e); }
+        if (model && (model.symbol !== symbol || model.tf !== tf)) { model = null; modelSig = ""; }
       }
       if (window.AutoTrend) window.AutoTrend._model = model;
     }
@@ -1569,12 +1568,12 @@
   }
 
   window.AutoTrend = {
-    version: "20261231a",
+    version: "20261231b",
     enabled: true,
     _model: null,
     compute: computeModel,
     model: () => window.AutoTrend._model,
-    reset() { modelSig = ""; model = null; window.AutoTrend._model = null; roomKey = ""; lastAt = 0; },
+    reset() { modelSig = ""; roomKey = ""; lastAt = 0; try { step(true); } catch (_) {} },
     kick,
     setSaran: (v) => { setSaranCtx(v); return saranCtx; },
     saran: () => saranCtx,
