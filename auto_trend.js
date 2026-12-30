@@ -992,7 +992,7 @@
     let c = canvasEl;
     if (!c) { c = document.createElement("canvas"); c.id = "txAutoTrendCanvas"; canvasEl = c; }
     if (c.parentNode !== root || c !== root.lastElementChild) {
-      c.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;display:block;z-index:2";
+      c.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;display:block;z-index:2147483000";
       root.appendChild(c);   // also re-raise when Vela appended other overlay children after a reload
     }
     if (c.style.width !== w + "px") c.style.width = w + "px";
@@ -1470,6 +1470,36 @@
   }
 
   let model = null, modelSig = "", lastAt = 0, roomKey = "", labelDigits = 0, lastComputeErr = "", lastPaintErr = "", lastRoot = null, lastProj = null;
+  let vpUnsub = null, vpRenderer = null, lastVpKey = "", moRoot = null, mo = null;
+
+  // Vela emits viewport changes while the user pans/zooms; repaint in the same frame so the overlay
+  // stays glued to the candles instead of lagging behind the 100 ms data throttle.
+  function vpKey(layer) {
+    try {
+      const rp = layer.renderer, c = rp && rp.coords, v = c && typeof c.getViewport === "function" ? c.getViewport() : null;
+      const p = layer.projector, r = layer.root;
+      return [p && p.width, p && p.height, v && Math.round(v.barSpacing * 1000), v && Math.round(v.rightOffset * 1000), r && r.clientWidth, r && r.clientHeight].join("|");
+    } catch (_) { return ""; }
+  }
+
+  function ensureHooks(layer) {
+    const rp = layer.renderer, root = layer.root;
+    if (rp && typeof rp.onViewportChange === "function" && (vpRenderer !== rp || !vpUnsub)) {
+      try { if (vpUnsub) vpUnsub(); } catch (_) {}
+      vpRenderer = rp; vpUnsub = null;
+      try { vpUnsub = rp.onViewportChange(() => { try { step(true); } catch (_) {} }); } catch (_) { vpUnsub = null; }
+    }
+    if (typeof MutationObserver !== "undefined" && root && root !== moRoot) {
+      try { if (mo) mo.disconnect(); } catch (_) {}
+      moRoot = root; mo = null;
+      try {
+        mo = new MutationObserver(() => {
+          try { if (canvasEl && canvasEl.parentNode === root && root.lastElementChild !== canvasEl) root.appendChild(canvasEl); } catch (_) {}
+        });
+        mo.observe(root, { childList: true });
+      } catch (_) { mo = null; }
+    }
+  }
 
   function dataNow() {
     if (typeof window.labData === "function") {
@@ -1485,16 +1515,19 @@
     return cn;
   }
 
-  function step() {
+  function step(force) {
     const nowMs = Date.now();
-    if (nowMs - lastAt < (model ? 100 : 250)) return;
-    lastAt = nowMs;
     const layer = layerInfo();
     if (!layer || !layer.root || !layer.projector) return;
+    ensureHooks(layer);
     // A rebuilt chart (layout apply, pane/root replacement) must get a fresh compute + forecast room.
     if (layer.root !== lastRoot || layer.projector !== lastProj) {
-      lastRoot = layer.root; lastProj = layer.projector; modelSig = ""; roomKey = "";
+      lastRoot = layer.root; lastProj = layer.projector; modelSig = ""; roomKey = ""; lastVpKey = "";
     }
+    const vk = vpKey(layer);
+    const vpChanged = vk !== lastVpKey;
+    if (!force && !vpChanged && nowMs - lastAt < (model ? 100 : 250)) return;
+    lastAt = nowMs; lastVpKey = vk;
     const enabled = !(window.AutoTrend && window.AutoTrend.enabled === false);
     const d = enabled ? dataNow() : null;
     if (!d) {
@@ -1536,6 +1569,7 @@
   }
 
   window.AutoTrend = {
+    version: "20261231a",
     enabled: true,
     _model: null,
     compute: computeModel,
