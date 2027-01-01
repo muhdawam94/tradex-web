@@ -1,5 +1,5 @@
 TradeX web version - source code
 Repository: https://github.com/saifullahshafin/open-source-tradingview
 Built from commit: unknown
-Built (UTC): 2026-12-30 20:00
-Static JS files are loaded in the browser from https://raw.githack.com/muhdawam94/tradex-web/bf2d822/ (CDN mirror of this repository; local copies remain as fallback).
+Built (UTC): 2027-01-01 19:04
+Static JS files are loaded in the browser from https://raw.githack.com/muhdawam94/tradex-web/1ec9dbd/ (CDN mirror of this repository; local copies remain as fallback).
