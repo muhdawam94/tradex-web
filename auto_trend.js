@@ -1471,6 +1471,7 @@
 
   let model = null, modelSig = "", lastAt = 0, roomKey = "", labelDigits = 0, lastComputeErr = "", lastPaintErr = "", lastRoot = null, lastProj = null;
   let vpUnsub = null, vpRenderer = null, lastVpKey = "", moRoot = null, mo = null;
+  let lastPx = 0, lastBarT = 0, lastData = null, burstUntil = 0;
 
   // Vela emits viewport changes while the user pans/zooms; repaint in the same frame so the overlay
   // stays glued to the candles instead of lagging behind the 100 ms data throttle.
@@ -1478,7 +1479,14 @@
     try {
       const rp = layer.renderer, c = rp && rp.coords, v = c && typeof c.getViewport === "function" ? c.getViewport() : null;
       const p = layer.projector, r = layer.root;
-      return [p && p.width, p && p.height, v && Math.round(v.barSpacing * 1000), v && Math.round(v.rightOffset * 1000), r && r.clientWidth, r && r.clientHeight].join("|");
+      // Sample where a reference price/time lands on screen: catches price-axis autoscale and vertical drags
+      // that the horizontal viewport numbers alone do not reveal (overlay then lagged behind the candles).
+      let ys = "";
+      try {
+        if (p && typeof p.yOf === "function" && lastPx > 0) ys = Math.round(p.yOf(lastPx, "price") * 2) + "," + Math.round(p.yOf(lastPx * 1.002, "price") * 2);
+        if (p && typeof p.xOf === "function" && lastBarT > 0) ys += "," + Math.round(p.xOf(lastBarT) * 2);
+      } catch (_) {}
+      return [p && p.width, p && p.height, v && Math.round(v.barSpacing * 1000), v && Math.round(v.rightOffset * 1000), r && r.clientWidth, r && r.clientHeight, ys].join("|");
     } catch (_) { return ""; }
   }
 
@@ -1487,7 +1495,7 @@
     if (rp && typeof rp.onViewportChange === "function" && (vpRenderer !== rp || !vpUnsub)) {
       try { if (vpUnsub) vpUnsub(); } catch (_) {}
       vpRenderer = rp; vpUnsub = null;
-      try { vpUnsub = rp.onViewportChange(() => { try { step(true); } catch (_) {} }); } catch (_) { vpUnsub = null; }
+      try { vpUnsub = rp.onViewportChange(() => { try { step(true); } catch (_) {} if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => { try { step(true); } catch (_) {} }); }); } catch (_) { vpUnsub = null; }
     }
     if (typeof MutationObserver !== "undefined" && root && root !== moRoot) {
       try { if (mo) mo.disconnect(); } catch (_) {}
@@ -1532,8 +1540,14 @@
     const d = enabled ? dataNow() : null;
     // Data can be momentarily missing while Vela swaps feeds/layouts. Keep the last good overlay
     // (and the model) instead of blanking Chart Pro; the watchdog retries on the next tick.
-    if (!d) return;
+    if (!d) {
+      // Feed/layout swap or tab just came back: repaint the last good model instead of leaving the canvas empty.
+      if (model && lastData) { try { paintModel(model, lastData, layer); } catch (_) {} }
+      return;
+    }
+    lastData = d;
     const bars = d.bars, tf = String(d.tf || "M5"), symbol = String(d.symbol || "");
+    { const lb = bars[bars.length - 1]; if (lb) { lastPx = +lb.close || lastPx; lastBarT = +lb.time || lastBarT; } }
     labelDigits = symbolDigits(symbol);
     const cn = closedCount(bars, tf, nowMs);
     const last = bars[bars.length - 1];
@@ -1563,12 +1577,12 @@
   function kick() { lastAt = 0; try { step(); } catch (_) {} }
 
   function loop() {
-    try { step(); } catch (_) {}
+    try { step(Date.now() < burstUntil); } catch (_) {}
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(loop);
   }
 
   window.AutoTrend = {
-    version: "20261231b",
+    version: "20270101a",
     enabled: true,
     _model: null,
     compute: computeModel,
@@ -1586,8 +1600,19 @@
   // until a second refresh. The timer (plus focus/visibility/return events) always revives the overlay.
   if (typeof window !== "undefined") {
     if (typeof setInterval === "function") setInterval(kick, 350);
-    ["pageshow", "focus", "resize", "orientationchange"].forEach((ev) => window.addEventListener(ev, kick));
+    // After the tab/app was in the background the browser may have paused timers, dropped the feed socket or purged
+    // the canvas. Recompute and repaint several times while the feed comes back, not just once.
+    const revive = () => {
+      [0, 120, 400, 1000, 2500, 5000].forEach((ms) => setTimeout(() => { try { modelSig = ""; lastAt = 0; step(true); } catch (_) {} }, ms));
+    };
+    ["pageshow", "focus"].forEach((ev) => window.addEventListener(ev, revive));
+    ["resize", "orientationchange"].forEach((ev) => window.addEventListener(ev, kick));
     try { window.addEventListener("tx:bars", kick); } catch (_) {}
-    if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (!document.hidden) kick(); });
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) revive(); });
+      // While dragging/zooming, repaint every animation frame so the overlay stays glued to the candles.
+      const burst = () => { burstUntil = Date.now() + 700; };
+      ["pointerdown", "pointermove", "pointerup", "wheel", "touchstart", "touchmove", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, burst, { passive: true, capture: true }));
+    }
   }
 })();
